@@ -1,8 +1,8 @@
 # Wagon Simulation
 
-[Open v3](https://yurisa98.github.io/wagon-simulation/v3/) · [Open v2](https://yurisa98.github.io/wagon-simulation/v2/)
+[Open v3](https://yurisa98.github.io/wagon-simulation/v3/) · [Open v2](https://yurisa98.github.io/wagon-simulation/v2/) · [Open v1](https://yurisa98.github.io/wagon-simulation/v1/)
 
-Review drafts. Open either index.html locally or serve the repository root as a static site. Each destination has its own train. v2 estimates wagon use. v3 also computes maximum volume for the rounded model mix and allows repacking.
+Review drafts. Open index.html in any version folder locally or serve the repository root as a static site. v1 lets you load one wagon manually and try model combinations. In v2 and v3, each destination has its own train. v2 estimates wagon use. v3 also computes maximum volume for the rounded model mix and allows repacking.
 
 Length only. A zero end allowance is a test assumption. Verify usable deck length, height, load limits, clearances and securing requirements with the operator.
 
