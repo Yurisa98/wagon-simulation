@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monthly train departures | EM and EC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff9ec;color:#422c22;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:3vw}header,form,.summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{font-size:12px;letter-spacing:2px;border-bottom:1px solid #cbbba8;padding-bottom:14px}h1,h2,strong{font:normal clamp(30px,4vw,54px) Georgia;margin:20px 0 8px}h2{font-size:27px}p{margin:6px 0 16px}form{justify-content:start;margin:20px 0}label{font-size:13px;font-weight:600}input,select{display:block;font:inherit;font-size:15px;color:inherit;border:1px solid #cbbba8;background:#fffdf7;padding:7px;border-radius:5px;margin-top:4px;height:39px}input[type=number]{width:100px}.summary{border-block:1px solid #cbbba8;padding:14px 0}.summary div{flex:1;min-width:170px}strong{display:block;margin:0;color:#b63e1e;font-size:40px}#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}#cal>div{background:#f4ead9;padding:6px;min-height:95px}#cal>b{text-align:center;font-size:13px;padding:6px}i{display:block;color:white;background:#a93b1b;padding:3px 6px;font:600 14px 'Segoe UI';margin-top:3px;border-radius:3px}i.ec{background:#4e392c}.note{font-size:13px;color:#705340;margin:14px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{border-bottom:1px solid #ddcebc;text-align:right;padding:7px}td:first-child{text-align:left}th{background:#f4ead9}th[colspan]{text-align:center}td:nth-child(2),td:nth-child(6){border-left:1px solid #ddcebc}em{color:#a93b1b;font-style:normal;font-weight:700}@media(max-width:680px){#cal>div{padding:2px;min-height:72px}i{font-size:11px;text-align:center;padding:2px}i span{display:none}.summary div{min-width:130px}strong{font-size:30px}header{letter-spacing:1px}}
+</style><main><header>PERODUA / RAIL LOGISTICS <span>REVIEW DRAFT</span></header>
+<h1>Monthly train departures</h1><p>Each route dispatches 220 vehicles once the full load is ready at cut-off. Unused stock rolls forward. Enter closing stock as next month’s opening balance.</p>
+<form onsubmit="return false"><label>Month<input type="month" id="month" value="2027-01" required min="2000-01" max="2099-12"></label><label>Opening EM<input id="em" type="number" min="0" max="99999" required value="0"></label><label>Opening EC<input id="ec" type="number" min="0" max="99999" required value="0"></label><label>First supply day<select id="start"><option value="1">Ready by cut-off</option><option value="0">No intake on day one</option></select></label><label>Supply days<select id="days"><option value="7">Every day</option><option value="6">Monday to Saturday</option><option value="5">Monday to Friday</option></select></label></form>
+<div id="out"></div>
+<p class="note">Based on the EOSB proposal, pages 3–6. One slot per route per day, including weekends and holidays. Confirm availability and advance bookings. FIFO waiting time starts at the daily cut-off, including opening stock on day one, and excludes vehicles still waiting at month-end. The peak includes loaded vehicles until departure.</p></main>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-MY'),week=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+function run(){
+if(!document.querySelector('form').checkValidity()){ $('out').textContent='Check month and opening balances.';return }
+let [y,m]=$('month').value.split('-').map(Number),stock=[+$('em').value,+$('ec').value],trips=[0,0],both=0,active=0,cal=week.map(w=>'<b>'+w+'</b>').join(''),rows='',supply=0
+let queue=stock.map(n=>Array(n).fill(1)),hours=[0,0],max=[0,0],peak=0,alt=0,dayPeak=1;for(let d=1;d<=new Date(y,m,0).getDate();d++){
+let day=(new Date(y,m-1,d).getDay()+6)%7,receive=day<+$('days').value&&(d>1||+$('start').value),count=0
+if(receive)supply++
+let site=stock[0]+stock[1]+(receive?246:0)
+if(site>peak){peak=site;dayPeak=d}
+alt=Math.max(alt,site-(receive?103:0),site-(stock[0]+(receive?143:0)>=220?220:0))
+cal+='<div style="'+(d===1?'grid-column:'+(day+1):'')+'">'+d
+rows+='<tr><td>'+d+' '+week[day]+'</td>'
+for(let j=0;j<2;j++){
+let add=receive?[143,103][j]:0,ready=stock[j]+add,go=ready>=220,time=j?'18:00':'14:00'
+queue[j].push(...Array(add).fill(d))
+if(go)for(let t of queue[j].splice(0,220)){let h=(d-t)*24+4;hours[j]+=h;max[j]=Math.max(h,max[j])}
+stock[j]=ready-(go?220:0)
+if(go){trips[j]++;count++;cal+='<i class="'+(j?'ec':'em')+'">'+(j?'EC':'EM')+'<span> '+time+'</span></i>'}
+rows+='<td>'+add+'</td><td>'+ready+'</td><td>'+(go?'<em>'+time+'</em>':'–')+'</td><td>'+stock[j]+'</td>'
+}
+if(count===2)both++;if(count)active++;cal+='</div>';rows+='</tr>'
+}
+let total=trips[0]+trips[1]
+const metrics='<h2>Waiting time and peak stock</h2><p>'+['EM','EC','Combined'].map((x,i)=>{let n=i===2?total:trips[i],h=i===2?hours[0]+hours[1]:hours[i];return x+' · '+(n?(h/n/220).toFixed(1)+' h average, '+(i===2?Math.max(...max):max[i])+' h maximum':'No departures')}).join('<br>')+'</p><p>Peak on site if EC arrives first at 14:00 <b>'+fmt(peak)+' vehicles on day '+dayPeak+'</b><br>Peak if EM leaves first <b>'+fmt(alt)+' vehicles</b></p>'
+$('out').innerHTML='<div class="summary">'+['EM · Kuantan Port','EC · Paya Besar','Total'].map((route,i)=>{let n=i===2?total:trips[i];return '<div>'+route+'<strong>'+n+' trips</strong>'+fmt(n*220)+' dispatched · Closing '+fmt(i===2?stock[0]+stock[1]:stock[i])+'</div>'}).join('')+'</div>'+metrics+'<h2>'+new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</h2><p>'+supply+' supply days · '+active+' days with departures · '+both+' days with both routes</p><p>EM 143 vehicles · Cut-off 10:00 · Departure 14:00<br>EC 103 vehicles · Cut-off 14:00 · Departure 18:00</p><div id="cal">'+cal+'</div><h2>Daily stock movements</h2><p>Ready stock equals opening stock plus intake. Each departure removes 220 vehicles.</p><div style="overflow:auto"><table><thead><tr><th>Date</th><th colspan="4">EM</th><th colspan="4">EC</th></tr><tr><th></th>'+('<th>Intake</th><th>Ready</th><th>Departure</th><th>Closing</th>').repeat(2)+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+}
+document.addEventListener('input',run);run()
+</script></html>
