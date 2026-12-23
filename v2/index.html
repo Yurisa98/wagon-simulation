@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wagon | EM dan EC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#132f32;font:14px/1.5 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1120px,95%);margin:30px auto}header,article{background:white;border:1px solid #dae5e2;border-radius:14px;margin-bottom:18px;overflow:hidden}header,section{padding:20px 24px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:20px}small,strong{color:#006857;font-weight:700}small{letter-spacing:1.4px}p{color:#526a6d;margin-top:7px}.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}input{width:86px;border:1px solid #8eb5ab;border-radius:7px;font:600 18px 'Segoe UI';padding:7px;color:#006857;margin-left:6px}label{font-weight:bold}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th,td{padding:9px 14px;border-top:1px solid #e1eae7}th{background:#e6f1ee;font-size:12px}td:nth-child(3),td:nth-child(5){color:#526a6d;text-align:right}td:last-child{text-align:center;font-weight:bold}tr:hover{background:#f5faf8}span{display:inline-block;padding:3px 9px;border-radius:6px;margin-right:4px;font-weight:600}em{color:#993e12;font-style:normal;font-weight:600}.scroll{overflow:auto}output{font-size:18px;font-weight:700;color:#006857} @media(max-width:700px){header,section{padding:14px}td,th{padding:8px}main{margin:10px auto}}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));margin:18px 0}label{font-size:13px;color:#526a6d}input{display:block;width:100%;margin:5px 0 0;background:#f4faf8}section{padding-bottom:15px}.bar{height:9px;background:#e4ecea;border-radius:10px;overflow:hidden;margin:10px 0}.bar div{background:#00846e;height:100%}.empty{color:#718582;background:#f8faf9}.over{background:#fff1da}td:nth-child(2),td:nth-child(4){white-space:normal;min-width:205px}span{margin:2px}summary{cursor:pointer;padding:12px 24px;font-weight:600;color:#006857}details[open] summary{background:#f4faf8}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px}.big{font-size:24px}h2{font-size:18px}td:nth-child(3),td:nth-child(5){text-align:right}th:nth-child(3),th:nth-child(5){text-align:right}
+</style>
+<main><header><div class="row"><div><small>WAGON SIMULATION / DRAF SEMAKAN</small><h1>Penggunaan wagon setiap trip</h1></div><output id="total"></output></div>
+<div class="grid">
+<label>EM (unit)<input id="em" type="number" min="0" max="9999" value="143"></label>
+<label>EC (unit)<input id="ec" type="number" min="0" max="9999" value="103"></label>
+<label>Wagon / trip<input id="train" type="number" min="1" max="999" value="22"></label>
+<label>Upper (mm)<input id="upper" type="number" step="0.1" min="1" value="26000"></label>
+<label>Lower (mm)<input id="lower" type="number" step="0.1" min="1" value="26000"></label>
+<label>Gap (mm)<input id="gap" type="number" step="0.1" min="0" value="609.6"></label>
+<label>Depan (mm)<input id="front" type="number" step="0.1" min="0" value="0"></label>
+<label>Belakang (mm)<input id="rear" type="number" step="0.1" min="0" value="0"></label>
+</div>
+<p>Satu trip sehari setiap destinasi. Semua wagon yang ditetapkan berjalan walaupun kosong. Clearance depan dan belakang ditolak pada setiap dek. Gap 2 kaki bersamaan 609.6 mm.</p>
+<p id="net"></p><p><em>Semakan panjang sahaja, maksimum 6 unit setiap dek. Gap, clearance, tinggi bebas, berat dan susunan sebenar perlu disahkan dengan EOSB.</em></p></header>
+<div id="cards"></div><div id="results"></div>
+<p>Mix daripada 32,790 unit sebulan, dibundarkan mengikut baki pecahan terbesar. Axia 3,760 mm mengikut Excel v2. Penggunaan ruang merangkumi panjang kereta dan gap antara bumper, dibahagi jumlah panjang bersih semua dek yang berjalan. Baki ruang mungkin terpisah antara dek.</p></main>
+<script>
+const names=['Axia','Myvi','Bezza','Ativa','Traz','Alza','Aruz'],prod=[7270,4720,9540,4200,2370,3670,1020],len=[3760,3895,4170,4065,4310,4425,4435],color=['#bcebdd','#cde3ff','#ebdafa','#ffdfbb','#bce9ed','#f5ebba','#dbebc6']
+function plan(n){
+ const q=prod.map(x=>Math.floor(x*n/32790)),order=prod.map((_,i)=>i).sort((a,b)=>prod[b]*n%32790-prod[a]*n%32790)
+ order.slice(0,n-q.reduce((a,b)=>a+b)).forEach(i=>q[i]++)
+ const cars=[0,1,3,2,4,5,6].flatMap(i=>Array(q[i]).fill(i))
+ const size=i=>len[i]*10+g
+ if(cars.some(i=>size(i)>Math.max(...caps)+g))return {error:true,q}
+ const limit=c=>Math.min(6,Math.floor((c+g)/(37600+g)))
+ const mx=caps.map(limit),m=Math.max(...mx),mass=cars.reduce((s,i)=>s+size(i),0)
+ let lb=n?Math.max(Math.ceil(n/(mx[0]+mx[1])),Math.ceil(mass/(caps[0]+caps[1]+2*g))):0
+ // Every full m-car deck needs at least this many of the shortest models.
+ for(let j=1;j<7&&n;j++){
+ const cut=[0,1,3,2,4,5,6][j],req=Math.ceil((m*size(cut)-Math.max(...caps)-g)/(len[cut]*10-37600))
+ if(req>0&&m>1)lb=Math.max(lb,Math.ceil((n-Math.floor(cars.filter(i=>len[i]<len[cut]).length/req))/(2*(m-1))))
+ }
+ let best
+ for(let mode=0;mode<5;mode++){
+ let count=q.slice(),left=n,rows=[]
+ while(left){
+ let row=[[],[]]
+ for(const d of ((caps[0]>caps[1])!==!!(mode%2)?[0,1]:[1,0])){
+ let free=caps[d]+g,a=row[d],order=[0,1,3,2,4,5,6]
+ if(mode>=3)order.reverse()
+ for(const i of order)while(a.length<6&&count[i]&&size(i)<=free){free-=size(i);count[i]--;a.push(i)}
+ if(mode<3){
+ for(let j=a.length-1;j>=0;j--){
+ const i=a[j]
+ const options=order.filter(k=>count[k]&&len[k]>len[i]&&size(k)-size(i)<=free)
+ if(!options.length)continue
+ const k=mode===0&&a.length===6?options[0]:options.at(-1)
+ count[i]++;count[k]--;free-=size(k)-size(i);a[j]=k
+ }}
+ left-=a.length
+ }
+ if(!row.flat().length)throw Error('No fit')
+ rows.push(row)
+ }
+ if(!best||rows.length<best.length)best=rows
+ if(rows.length===lb)break
+ }
+ return {q,rows:best,lb,n}
+}
+const el=id=>document.getElementById(id),fmt=x=>x.toLocaleString('en-MY',{maximumFractionDigits:1})
+let caps,g,train
+const used=a=>a.reduce((s,i)=>s+10*len[i],0)+Math.max(0,a.length-1)*g
+function deck(a,d){
+ return '<td>'+([...new Set(a)].sort().map(i=>'<span style="background:'+color[i]+'">'+names[i]+' × '+a.filter(k=>k===i).length+'</span>').join('')||'Kosong')+'</td><td>'+fmt((caps[d]-used(a))/10)+'</td>'
+}
+function draw(title,p){
+ if(p.error){el('cards').innerHTML+='<article><section><h2>'+title+'</h2><em>Ada model yang tidak muat di kedua-dua dek.</em></section></article>';return}
+ let {rows,q,n,lb}=p,w=rows.length,loaded=rows.slice(0,train).flat(),pct=100*loaded.reduce((s,a)=>s+used(a),0)/(train*(caps[0]+caps[1])),extra=n-loaded.flat().length
+ el('cards').innerHTML+='<article><section><h2>'+title+' · '+n+' unit</h2><div class="row"><strong class="big">'+w+' wagon '+(w===lb?'minimum':'anggaran')+'</strong><b>'+(extra?'<em>Lebih '+(w-train)+' wagon</em>':(train-w)+' wagon kosong')+'</b></div><div class="bar"><div style="width:'+pct+'%"></div></div><div class="row"><b>'+fmt(pct)+'% ruang dek digunakan</b><b>'+loaded.flat().length+' unit dibawa</b></div>'+(extra?'<em>'+extra+' unit di luar trip mengikut susunan ini.</em>':'')+'<p>'+names.map((s,i)=>s+' '+q[i]).join(' · ')+'</p></section></article>'
+ let html=''
+ for(let i=0;i<Math.max(w,train);i++){
+ let row=rows[i]||[[],[]]
+ html+='<tr class="'+(i>=train?'over':i>=w?'empty':'')+'"><td>'+String(i+1).padStart(2,'0')+(i>=train?' (luar trip)':'')+'</td>'+deck(row[0],0)+deck(row[1],1)+'<td>'+row.flat().length+'</td></tr>'
+ }
+ el('results').innerHTML+='<article><section><h2>'+title+' · Susunan setiap wagon</h2></section><div class="scroll"><table><thead><tr><th>Wagon</th><th>Upper deck</th><th>Baki (mm)</th><th>Lower deck</th><th>Baki (mm)</th><th>Unit</th></tr></thead><tbody>'+html+'</tbody></table></div></article>'
+}
+function refresh(){
+ for(const id of ['results','total','cards','net'])el(id).textContent=''
+ if([...document.querySelectorAll('input')].some(x=>x.value===''||!x.validity.valid)){el('net').textContent='Semak nilai input. Ukuran dalam mm sehingga satu tempat perpuluhan.';return}
+ const mm=id=>Math.round(el(id).value*10)
+ caps=['upper','lower'].map(id=>mm(id)-mm('front')-mm('rear'));g=mm('gap');train=+el('train').value
+ if(Math.min(...caps)<=0){el('net').textContent='Clearance mesti kurang daripada panjang setiap dek.';return}
+ el('net').textContent='Panjang bersih upper '+fmt(caps[0]/10)+' mm dan lower '+fmt(caps[1]/10)+' mm. Anggaran bermaksud susunan yang dijumpai mungkin boleh dipadatkan lagi.'
+ const a=plan(+el('em').value),b=plan(+el('ec').value)
+ el('total').textContent=2*train+' wagon berjalan'+(a.error||b.error?'':' · '+(Math.min(train,a.rows.length)+Math.min(train,b.rows.length))+' berisi')
+ draw('EM · Kuantan Port',a);draw('EC · Paya Besar',b)
+}
+document.addEventListener('input',refresh);refresh()
+</script></html>
